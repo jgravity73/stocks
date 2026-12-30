@@ -2,6 +2,10 @@
 
 Guidance for coding agents working in the `jgravity73/stocks` repository.
 
+## Directory Scoping
+
+- **Ignore `wash_sale/` by default:** Do **not** read, modify, or invoke anything in `wash_sale/` (`SKILL.md`, `trades.csv`, `wash_sale.py`) during unrelated tasks. Only open `wash_sale/SKILL.md` and run `wash_sale/wash_sale.py` when the user **explicitly** asks to use the wash sale skill or check/log a trade for wash sales.
+
 ## Data-Pulling Strategy
 
 Use a **hybrid two-source architecture** (normalizing both sources into a single schema such as `symbol`, `timestamp_utc`, `open`, `high`, `low`, `close`, `volume`, `source`, `feed`):
@@ -29,7 +33,7 @@ Use a **hybrid two-source architecture** (normalizing both sources into a single
 - **Tag rows & set precedence:** Track `source` (and `feed`) on every row; prefer the primary source when timestamps overlap.
 - **Local caching:** Cache historical bars locally (CSV/Parquet/SQLite) so you only fetch incremental updates instead of re-downloading full history.
 - **Freshness checks:** Flag tickers whose most recent bar is stale (both Alpaca and `yfinance` reported `ROKU` as empty/stale after `2026-11-06`).
-- **Keep portfolio data & secrets out of git:** Never commit API keys or personal holdings/tax-lot files.
+- **Keep portfolio data & secrets out of git:** Never commit API keys, share quantities, dollar amounts/prices, or personal holdings/tax-lot files. *(Exception: `wash_sale/trades.csv` is intentionally tracked in git because it contains only trade dates, buy/sell actions, tickers, gain/loss flags, owners, and account types — never share counts or dollar values.)*
 
 ## Alpaca Environment Variables
 
