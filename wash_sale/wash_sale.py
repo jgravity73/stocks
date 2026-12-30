@@ -534,7 +534,7 @@ def cmd_log(args: argparse.Namespace) -> int:
 
     file_exists = trades_path.exists() and trades_path.stat().st_size > 0
     with trades_path.open("a", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=CSV_COLUMNS)
+        writer = csv.DictWriter(fh, fieldnames=CSV_COLUMNS, lineterminator="\n")
         if not file_exists:
             writer.writeheader()
         writer.writerow(

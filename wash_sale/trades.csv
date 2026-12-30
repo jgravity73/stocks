@@ -1,1 +1,8 @@
 date,action,ticker,result,owner,account_type,notes
+2026-06-05,SELL,AFL,gain,me,taxable,deduped 2 taxable accounts
+2026-06-05,SELL,CHD,gain,me,taxable,
+2026-06-05,SELL,VTRS,gain,me,taxable,
+2026-10-29,SELL,TMO,gain,me,taxable,
+2026-11-04,SELL,ROKU,gain,me,taxable,
+2026-12-18,SELL,VZ,gain,me,taxable,
+2026-12-18,SELL,VZ,loss,me,taxable,
