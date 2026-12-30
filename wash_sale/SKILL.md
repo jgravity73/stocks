@@ -38,11 +38,17 @@ All files live flat inside `wash_sale/`:
      [--account taxable|ira|roth_ira|401k] \
      [--date YYYY-MM-DD]
    ```
-3. Present the full **Pre-Trade Summary** to the user, always including:
-   - The verdict (`CLEAR`, `WARNING`, `WASH SALE RISK`, or `CRITICAL — PERMANENT LOSS`).
-   - **Explicit summary of every check performed** (30-day lookback across all accounts and both spouses, substantially-identical group tickers checked, recurring `GOOG` check, `DRIP disabled` assumption).
-   - **Retirement account warning** whenever selling at a loss in any retirement account (`ira`, `roth_ira`, `401k`) or buying in one near a taxable loss sale.
-   - **Forward 30-day lockout warning** listing the exact tickers/group blocked and the first safe date (`trade_date + 31 days`).
+3. Present a **concise Pre-Trade Summary** to the user following these exact formatting rules:
+   - **Verdict:** `CLEAR`, `WARNING`, `WASH SALE RISK`, or `CRITICAL — PERMANENT LOSS`.
+   - **Window scan (1 concise bullet):** e.g. *"Scanned -30d to +30d (`<start>`–`<end>`) across all accounts: no `BUY` of `<TICKER>` found."* (or `no SELL at a loss`, or list conflicts if found).
+   - **Group / ETF check (1 concise bullet):** For standalone stocks, simply say *"Standalone equity; does not conflict with broad ETFs."* For grouped tickers, list the group and peers checked.
+   - **Account assumption (1 concise bullet):** Always assume `taxable` if unspecified:
+     - For `SELL` at a loss: *"Assuming this transaction is in a taxable account (tell me if this is in a retirement account, because losing sales in retirement accounts do not trigger wash sales)."*
+     - For `BUY`: *"Assuming this transaction is in a taxable account (tell me if this is in a retirement account, because buying in an IRA/Roth IRA within 30 days of a taxable loss permanently forfeits the loss)."*
+     - Only show the full retirement loss-sale `WARNING` when the trade is actually in a retirement account (`ira`, `roth_ira`, `401k`) or conflicts with a logged retirement trade.
+   - **Omit non-problems:** Do **not** mention recurring acquisitions (`GOOG` monthly) or standing assumptions (`DRIP disabled`, no partial sales) unless they actually trigger a conflict/problem.
+   - **Trust the log:** Do **not** ask the user to confirm whether there are unlogged trades — the user logs all trades in `wash_sale/trades.csv`.
+   - **Forward 30-day lockout warning:** Always include the exact tickers/group locked out and the first safe date (`trade_date + 31 days`).
 4. **Do NOT append to `wash_sale/trades.csv`** until the user explicitly confirms they executed the trade (or asks to log it).
 
 ### 2. When the User Confirms an Executed Trade (Log)

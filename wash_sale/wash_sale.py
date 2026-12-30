@@ -327,59 +327,79 @@ def evaluate_trade(
     else:
         verdict = "CLEAR"
 
-    # Build explicit audit checklist ("What Was Checked")
-    drip = rules.get("drip_enabled", {})
-    drip_status = f"me={'enabled' if drip.get('me') else 'disabled'}, spouse={'enabled' if drip.get('spouse') else 'disabled'}"
-    group_label = (
-        f"{group['name']} -> {', '.join(group.get('tickers', []))}"
-        + (f" (caution: {', '.join(group['caution_tickers'])})" if group.get("caution_tickers") else "")
-        if group
-        else f"Standalone ticker {ticker} (no substantially-identical peers configured)"
-    )
-
-    checks_performed = [
-        (
-            f"Scanned past {window_days} calendar days ({lookback_start} through {trade_date}) "
-            f"across ALL owners ({', '.join(VALID_OWNERS)}) and ALL accounts ({', '.join(VALID_ACCOUNTS)}) "
-            f"in trades.csv ({len(trades)} logged trade(s) total; {len(in_lookback_all)} in past {window_days}d)."
-        ),
-        (
-            f"Scanned forward {window_days} days in trades.csv ({trade_date + dt.timedelta(days=1)} through {lookahead_end}) "
-            f"for any already-logged later trades ({len(in_lookahead_all)} found)."
-        ),
-        f"Substantially-identical group checked: {group_label}.",
-    ]
-
-    if rec_matches:
-        checks_performed.append(
-            f"Recurring acquisitions checked: MATCHED ({', '.join(r['ticker'] + ' ' + r['frequency'] for r in rec_matches)})."
-        )
-    else:
-        rec_list = ", ".join(f"{r['ticker']} ({r['frequency']})" for r in rules.get("recurring_acquisitions", [])) or "none"
-        checks_performed.append(
-            f"Recurring acquisitions checked ({rec_list}): NOT affected (diversified ETFs and unrelated stocks are not linked to GOOG)."
-        )
-
-    checks_performed.append(
-        f"Standing assumptions applied: DRIP ({drip_status}); conservative ticker/group-level blocking (no partial-sale exceptions)."
-    )
+    # Build concise audit checklist ("What Was Checked")
+    target_label = f"{ticker} (or group peers)" if group else ticker
+    checks_performed: list[str] = []
 
     if action == "BUY":
-        if not critical_findings and not wash_sale_findings and not any("RETIREMENT-SALE CAUTION" in w for w in warnings):
+        conflict_count = len(critical_findings) + len(wash_sale_findings) + sum(
+            1 for w in warnings if "RETIREMENT-SALE CAUTION" in w
+        )
+        if conflict_count == 0:
             checks_performed.append(
-                f"Confirmed: NO SELL at a loss occurred in the past {window_days} days ({lookback_start}..{trade_date}) "
-                f"in any account (taxable or retirement) for {ticker} or its equivalent group."
+                f"Scanned -{window_days}d to +{window_days}d ({lookback_start}..{lookahead_end}) "
+                f"across all accounts: no SELL at a loss of {target_label} found."
+            )
+        else:
+            checks_performed.append(
+                f"Scanned -{window_days}d to +{window_days}d ({lookback_start}..{lookahead_end}) "
+                f"across all accounts: found {conflict_count} conflicting SELL(s) at a loss (see above)."
             )
     elif action == "SELL" and norm_result == "loss":
-        if not critical_findings and not wash_sale_findings and not any("RETIREMENT-SALE OVERLAP" in w for w in warnings):
+        buy_conflict_count = len(
+            [t for t in in_window_all if t["action"] == "BUY" and t["ticker"] in all_members]
+        )
+        if buy_conflict_count == 0:
             checks_performed.append(
-                f"Confirmed: NO BUY occurred in the past {window_days} days ({lookback_start}..{trade_date}) "
-                f"in any account (taxable or retirement) for {ticker} or its equivalent group, and no recurring acquisition conflict."
+                f"Scanned -{window_days}d to +{window_days}d ({lookback_start}..{lookahead_end}) "
+                f"across all accounts: no BUY of {target_label} found."
+            )
+        else:
+            checks_performed.append(
+                f"Scanned -{window_days}d to +{window_days}d ({lookback_start}..{lookahead_end}) "
+                f"across all accounts: found {buy_conflict_count} conflicting BUY(s) (see above)."
             )
     else:
         checks_performed.append(
-            f"Confirmed: SELL at '{norm_result}' cannot trigger a wash sale under IRC § 1091."
+            f"Sale at '{norm_result}' — wash-sale rules (IRC § 1091) apply only to losses."
         )
+
+    if group:
+        caution_str = (
+            f"; caution: {', '.join(group['caution_tickers'])}" if group.get("caution_tickers") else ""
+        )
+        checks_performed.append(
+            f"Equivalence group checked: {group['name']} ({', '.join(group.get('tickers', []))}{caution_str})."
+        )
+    else:
+        checks_performed.append("Standalone equity; does not conflict with broad ETFs.")
+
+    if rec_matches and action == "SELL" and norm_result == "loss":
+        checks_performed.append(
+            f"Recurring acquisition conflict: {', '.join(r['ticker'] + ' (' + r['frequency'] + ')' for r in rec_matches)}."
+        )
+
+    drip = rules.get("drip_enabled", {})
+    if drip.get("me") or drip.get("spouse"):
+        checks_performed.append(
+            f"WARNING: DRIP is enabled (me={drip.get('me')}, spouse={drip.get('spouse')}) — check dividend reinvestment dates."
+        )
+
+    if account_type == "taxable":
+        if action == "SELL" and norm_result == "loss":
+            checks_performed.append(
+                "Assuming this transaction is in a taxable account "
+                "(tell me if this is in a retirement account, because losing sales in retirement accounts do not trigger wash sales)."
+            )
+        elif action == "BUY":
+            checks_performed.append(
+                "Assuming this transaction is in a taxable account "
+                "(tell me if this is in a retirement account, because buying in an IRA/Roth IRA within 30 days of a taxable loss permanently forfeits the loss)."
+            )
+        else:
+            checks_performed.append(
+                "Assuming this transaction is in a taxable account (tell me if this is in a retirement account)."
+            )
 
     # Build mandatory forward 30-day lockout warning
     blocked_tickers_list = sorted(all_members)
