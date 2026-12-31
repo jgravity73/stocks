@@ -6,3 +6,7 @@ date,action,ticker,result,owner,account_type,notes
 2026-11-04,SELL,ROKU,gain,me,taxable,
 2026-12-18,SELL,VZ,gain,me,taxable,
 2026-12-18,SELL,VZ,loss,me,taxable,
+2026-12-08,BUY,MU,,me,taxable,
+2026-12-08,BUY,NVDA,,me,taxable,
+2026-12-08,BUY,SNDK,,me,taxable,
+2026-12-31,SELL,T,loss,me,taxable,long-term
